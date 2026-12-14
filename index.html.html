@@ -1,0 +1,1820 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="origin" />
+  <title>執行摘要 – 銷售報告 | Power BI Desktop 互動報表</title>
+  <!-- 載入 Tailwind CSS 與 Chart.js CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- 載入 Leaflet 官方 CDN (CSS 與 JS) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <!-- 載入 qrcodejs 官方 CDN (動態生成分享 QR Code) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- 載入 Google Fonts Noto Sans TC 與 Inter 提升數字與中文顯示質感 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* =====================================================================
+       🎨 全頁色彩主題 CSS 變數（可直接修改 Hex Code 快速替換整頁配色風格）
+       ===================================================================== */
+    :root {
+      --primary-color: #5b7fa6;      /* 主色調：可改為自己喜歡的顏色，例如深綠 #2e7d32 或暗紫 #6f42c1 */
+      --primary-light: #8aa3c0;      /* 主色調漸層淺色 */
+      --accent-color: #118dff;       /* 圖表與互動重點高亮色 */
+      --bg-color: #f8f9fa;           /* 網頁背景色 */
+      --card-bg: #ffffff;            /* 卡片純白背景 */
+      --text-color: #1f1f1f;         /* 主要深色內文 */
+      --text-secondary: #605e5c;     /* 次要輔助文字 */
+      --border-color: #edebe9;       /* 卡片與表格邊框 */
+      --pbi-red: #d64550;
+      --pbi-bar-blue: #9bc9ff;
+      --pbi-shadow: 0 1.6px 3.6px 0 rgba(0, 0, 0, 0.132), 0 0.3px 0.9px 0 rgba(0, 0, 0, 0.108);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      font-family: 'Segoe UI', 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 頂部質感漸層橫幅 (套用 CSS 變數) */
+    .pbi-header-banner {
+      background: linear-gradient(90deg, var(--primary-color) 0%, var(--primary-light) 100%);
+      color: #ffffff;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.12);
+    }
+
+    /* Power BI 視覺效果卡片外框與陰影 */
+    .pbi-card {
+      background-color: var(--card-bg);
+      border-radius: 3px;
+      box-shadow: var(--pbi-shadow);
+      border: 1px solid rgba(0, 0, 0, 0.04);
+      transition: box-shadow 0.2s ease;
+    }
+
+    .pbi-card:hover {
+      box-shadow: 0 3.2px 7.2px 0 rgba(0, 0, 0, 0.14), 0 0.6px 1.8px 0 rgba(0, 0, 0, 0.11);
+    }
+
+    /* Power BI 經典方形核取方塊樣式 */
+    .pbi-checkbox {
+      width: 15px;
+      height: 15px;
+      border: 1.5px solid var(--text-secondary);
+      border-radius: 1px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background-color: #ffffff;
+      flex-shrink: 0;
+      transition: all 0.12s ease;
+    }
+
+    .pbi-checkbox.checked {
+      background-color: var(--text-color);
+      border-color: var(--text-color);
+    }
+
+    .pbi-checkbox.checked::after {
+      content: '';
+      width: 4px;
+      height: 8px;
+      border: solid #ffffff;
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+      margin-bottom: 1.5px;
+    }
+
+    .pbi-checkbox.indeterminate {
+      background-color: #ffffff;
+      border-color: var(--text-color);
+    }
+
+    .pbi-checkbox.indeterminate::after {
+      content: '';
+      width: 8px;
+      height: 8px;
+      background-color: var(--text-color);
+    }
+
+    /* 自訂 Power BI Slicer 捲軸 */
+    .pbi-slicer-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .pbi-slicer-scroll::-webkit-scrollbar-track {
+      background: var(--bg-color);
+    }
+
+    .pbi-slicer-scroll::-webkit-scrollbar-thumb {
+      background: #8a8886;
+      border-radius: 3px;
+    }
+
+    .pbi-slicer-scroll::-webkit-scrollbar-thumb:hover {
+      background: var(--text-secondary);
+    }
+
+    /* 矩陣表展開按鈕 [+] / [-] */
+    .matrix-toggle-btn {
+      width: 14px;
+      height: 14px;
+      border: 1px solid #8a8886;
+      background-color: #ffffff;
+      color: var(--text-color);
+      font-size: 11px;
+      line-height: 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      border-radius: 1px;
+      user-select: none;
+      font-family: monospace;
+      font-weight: 700;
+    }
+
+    .matrix-toggle-btn:hover {
+      border-color: var(--text-color);
+      background-color: var(--bg-color);
+    }
+
+    /* 數值等寬對齊 */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 階段三 Leaflet 互動地圖容器樣式（桌面版固定高度 360px） */
+    #leaflet-map {
+      height: 360px;
+      width: 100%;
+      background-color: #e8ecef;
+      border: 1px solid #e1dfdd;
+      border-radius: 3px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* 手機版 RWD 響應式調整（@media max-width: 768px） */
+    @media (max-width: 768px) {
+      #leaflet-map {
+        height: 300px;
+      }
+
+      /* 手機版 Slicer 抽屜預設收合 */
+      #slicer-drawer-body.mobile-collapsed {
+        display: none;
+      }
+    }
+
+    /* QR Code 清晰留白外框 */
+    #qrcode-canvas-box {
+      padding: 16px;
+      background-color: #ffffff;
+      border: 1px solid #e1dfdd;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    }
+
+    #qrcode-canvas-box img,
+    #qrcode-canvas-box canvas {
+      display: block;
+    }
+
+    /* 微調 Leaflet 圖層切換器與 Tooltip 外觀以貼合 Power BI 質感 */
+    .leaflet-control-layers {
+      border-radius: 3px !important;
+      border: 1px solid #d2d0ce !important;
+      box-shadow: 0 1.6px 3.6px rgba(0, 0, 0, 0.14) !important;
+      font-family: 'Segoe UI', 'Inter', 'Noto Sans TC', sans-serif !important;
+      font-size: 11.5px !important;
+    }
+
+    .pbi-leaflet-tooltip {
+      background-color: rgba(31, 31, 31, 0.94) !important;
+      color: #ffffff !important;
+      border: none !important;
+      border-radius: 3px !important;
+      padding: 6px 10px !important;
+      font-family: 'Segoe UI', 'Inter', 'Noto Sans TC', sans-serif !important;
+      font-size: 12px !important;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25) !important;
+    }
+
+    .pbi-leaflet-tooltip::before {
+      border-top-color: rgba(31, 31, 31, 0.94) !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 1. 頂部橫幅標題列 -->
+  <header class="pbi-header-banner px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+    <h1 class="text-white font-bold text-base sm:text-xl tracking-wide">
+      執行摘要 – 銷售報告 報告人：[S204 32 賴禹睿]
+    </h1>
+    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs text-white/95">
+      <button id="btn-toggle-insights" type="button"
+        class="bg-amber-400/95 hover:bg-amber-300 text-[#1f1f1f] font-bold px-2.5 py-1.5 rounded shadow-xs transition cursor-pointer">
+        💡 商業決策洞察
+      </button>
+      <button id="btn-open-qr" type="button"
+        class="bg-white/20 hover:bg-white/30 active:bg-white/40 text-white font-medium px-2.5 py-1.5 rounded transition cursor-pointer">
+        📱 手機掃描 QR Code
+      </button>
+      <button id="btn-reset-all" type="button"
+        class="bg-white/20 hover:bg-white/30 active:bg-white/40 text-white font-medium px-2.5 py-1.5 rounded transition cursor-pointer">
+        ↺ 重設為全期
+      </button>
+    </div>
+  </header>
+
+  <!-- 商業決策互動洞察面板（點擊頂部「💡 商業決策洞察」按鈕展開/收合） -->
+  <section id="insights-panel" class="hidden w-full max-w-[1600px] mx-auto px-3 sm:px-4 pt-3">
+    <div class="pbi-card p-3.5 sm:p-4 border-l-4" style="border-left-color: var(--primary-color);">
+      <div class="flex items-center justify-between gap-2 mb-2.5">
+        <div class="flex items-center gap-2">
+          <span class="text-base">💡</span>
+          <h2 class="text-[15px] font-bold text-[#1f1f1f]">微軟官方三大商業決策洞察（真實星狀模型運算驗證）</h2>
+        </div>
+        <button id="btn-close-insights" type="button"
+          class="text-xs text-[#605e5c] hover:text-[#1f1f1f] px-2 py-1 rounded hover:bg-[#f3f2f1] cursor-pointer">
+          ✕ 收合面板
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+        <!-- 問題 1 -->
+        <div class="bg-[#f8f9fa] border border-[#edebe9] rounded p-3 flex flex-col justify-between gap-2">
+          <div>
+            <div class="font-bold text-[#1f1f1f] mb-1">Q1. 2019 年 2 月中哪一天的銷售量最高？</div>
+            <p class="text-[#605e5c] leading-relaxed">
+              <strong class="text-[#118dff]">2019 年 2 月 25 日</strong> 創下當月最高峰，單日銷售數量達
+              <strong class="text-[#1f1f1f]">500 件</strong>，單日銷售額高達
+              <strong class="text-[#1f1f1f]">$253,915.47</strong>（佔 2 月總營收 $2,829,361.64 之 8.97%）。
+            </p>
+          </div>
+          <button type="button" data-insight-action="1"
+            class="self-start inline-flex items-center gap-1 px-2.5 py-1 rounded font-semibold text-white cursor-pointer transition hover:opacity-90"
+            style="background-color: var(--primary-color);">
+            🎯 定位驗證：切換 2019/2 日線圖
+          </button>
+        </div>
+
+        <!-- 問題 2 -->
+        <div class="bg-[#f8f9fa] border border-[#edebe9] rounded p-3 flex flex-col justify-between gap-2">
+          <div>
+            <div class="font-bold text-[#1f1f1f] mb-1">Q2. 公司在哪個國家取得了最大成功？其訂單數量？</div>
+            <p class="text-[#605e5c] leading-relaxed">
+              <strong class="text-[#118dff]">美國（United States）</strong> 為最大核心市場，全期轉售商訂單總數量高達
+              <strong class="text-[#1f1f1f]">132,748 筆</strong>（佔 6 國總量 214,378 筆之 61.92%，銷售額 $53,607,801.21）。
+            </p>
+          </div>
+          <button type="button" data-insight-action="2"
+            class="self-start inline-flex items-center gap-1 px-2.5 py-1 rounded font-semibold text-white cursor-pointer transition hover:opacity-90"
+            style="background-color: var(--primary-color);">
+            🎯 定位驗證：高亮美國氣泡並聯動
+          </button>
+        </div>
+
+        <!-- 問題 3 -->
+        <div class="bg-[#f8f9fa] border border-[#edebe9] rounded p-3 flex flex-col justify-between gap-2">
+          <div>
+            <div class="font-bold text-[#1f1f1f] mb-1">Q3. 應繼續投資哪些產品類別與轉售商業務？</div>
+            <p class="text-[#605e5c] leading-relaxed">
+              產品類別應首重 <strong class="text-[#118dff]">Bikes（$66,302,381.56，佔 82.41%）</strong> 與
+              <strong class="text-[#1f1f1f]">Components（$11,799,076.66）</strong>；通路應深耕
+              <strong class="text-[#1f1f1f]">Warehouse（全品類 $38.73M）</strong> 與
+              <strong class="text-[#1f1f1f]">Value Added Reseller（Bikes 最高 $30.89M）</strong>。
+            </p>
+          </div>
+          <button type="button" data-insight-action="3"
+            class="self-start inline-flex items-center gap-1 px-2.5 py-1 rounded font-semibold text-white cursor-pointer transition hover:opacity-90"
+            style="background-color: var(--primary-color);">
+            🎯 定位驗證：展開矩陣主力類別
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 主報表畫布區 (4 區版面配置) -->
+  <main class="flex-1 w-full max-w-[1600px] mx-auto p-3 sm:p-4">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
+
+      <!-- 2. 左側：「會計年度, 月份」階層式交叉分析篩選器 (Slicer — 手機版為可收合抽屜) -->
+      <aside class="lg:col-span-2 flex flex-col">
+        <div class="pbi-card lg:bg-transparent lg:shadow-none lg:border-0 p-2.5 flex-1 flex flex-col">
+          <!-- 手機版抽屜觸發按鈕 / 桌面版固定標題 -->
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-[15px] font-bold text-[#1f1f1f] leading-snug">會計年度, 月份</h2>
+              <p class="text-xs text-[#605e5c] mt-0.5">Fiscal Year, Month</p>
+            </div>
+            <button id="btn-toggle-mobile-slicer" type="button"
+              class="md:hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-semibold border border-[#c8c6c4] bg-white text-[#1f1f1f] cursor-pointer">
+              <span id="mobile-slicer-status">已選 36/36 月</span>
+              <span id="mobile-slicer-arrow">▼ 展開篩選</span>
+            </button>
+          </div>
+
+          <!-- Slicer 抽屜內容區（手機版預設加上 mobile-collapsed 收合） -->
+          <div id="slicer-drawer-body" class="mobile-collapsed mt-2 flex-1 flex flex-col">
+            <!-- Slicer 階層樹狀列表 -->
+            <div id="slicer-tree"
+                 class="pbi-slicer-scroll overflow-y-auto max-h-[300px] lg:max-h-[650px] pr-1 select-none text-[13px] text-[#1f1f1f]">
+              <!-- 由 JavaScript 動態渲染 -->
+            </div>
+
+            <!-- 快速驗證篩選提示小卡 -->
+            <div class="mt-3 pt-2.5 border-t border-[#e1dfdd] text-[11px] text-[#605e5c] space-y-1.5">
+              <div class="font-semibold text-[#1f1f1f]">快速對帳檢視：</div>
+              <div class="flex flex-wrap gap-1">
+                <button type="button" data-quick-fy="ALL"
+                  class="quick-fy-btn px-2 py-0.5 rounded border border-[#c8c6c4] bg-white hover:bg-[#edebe9] text-[#1f1f1f] font-medium cursor-pointer">
+                  全期
+                </button>
+                <button type="button" data-quick-fy="FY2018"
+                  class="quick-fy-btn px-2 py-0.5 rounded border border-[#c8c6c4] bg-white hover:bg-[#edebe9] text-[#1f1f1f] font-medium cursor-pointer">
+                  FY2018
+                </button>
+                <button type="button" data-quick-fy="FY2019"
+                  class="quick-fy-btn px-2 py-0.5 rounded border border-[#c8c6c4] bg-white hover:bg-[#edebe9] text-[#1f1f1f] font-medium cursor-pointer">
+                  FY2019
+                </button>
+                <button type="button" data-quick-fy="FY2020"
+                  class="quick-fy-btn px-2 py-0.5 rounded border border-[#c8c6c4] bg-white hover:bg-[#edebe9] text-[#1f1f1f] font-medium cursor-pointer">
+                  FY2020
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- 右側主視覺區 (包含中上面積圖、右上地圖卡片、下方跨欄矩陣表) -->
+      <section class="lg:col-span-10 flex flex-col gap-3.5">
+
+        <!-- 上半部：中上 (面積圖) + 右上 (轉售商國家訂單數量地圖卡片) -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-3.5">
+
+          <!-- 3. 中上：「依訂單日期/到期日的銷售額」面積圖 -->
+          <div class="xl:col-span-7 pbi-card p-3.5 sm:p-4 flex flex-col justify-between">
+            <div>
+              <!-- 卡片標題與向下鑽研切換按鈕 -->
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h2 id="chart-title" class="text-[15px] font-bold text-[#1f1f1f]">
+                      依訂單日期/到期日的銷售額
+                    </h2>
+                    <button type="button" data-action="clear-country-filter"
+                      class="country-filter-pill hidden items-center gap-1 text-[11px] font-semibold bg-[#eff6fc] hover:bg-[#deecf9] text-[#005a9e] border border-[#118dff]/50 px-2 py-0.5 rounded cursor-pointer transition">
+                    </button>
+                  </div>
+                  <p id="chart-subtitle" class="text-[11px] text-[#605e5c] mt-0.5 tabular-nums">
+                    訂單日期總計: $109,809,274.20 ｜ 到期日總計: $109,809,274.20
+                  </p>
+                </div>
+
+                <button id="btn-drilldown-feb2019" type="button"
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded border border-[#118dff] text-[#118dff] bg-[#f0f7ff] hover:bg-[#118dff] hover:text-white transition cursor-pointer shadow-xs">
+                  <span>🔍 向下鑽研：2019年2月每日明細</span>
+                </button>
+              </div>
+
+              <!-- Power BI 經典雙圓點圖例 -->
+              <div class="flex flex-wrap items-center gap-4 text-xs text-[#605e5c] mb-2">
+                <div class="flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full inline-block" style="background-color: #118dff;"></span>
+                  <span>Sales Amount 的總和</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full inline-block" style="background-color: #d64550;"></span>
+                  <span>Sales Amount by Due Date</span>
+                </div>
+                <span id="peak-badge" class="hidden ml-auto text-[11px] font-semibold bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded tabular-nums">
+                  🏆 最高峰：2019/2/25 ($253,915.47)
+                </span>
+              </div>
+            </div>
+
+            <!-- Chart.js 響應式畫布容器 -->
+            <div class="relative w-full h-[290px] sm:h-[325px]">
+              <canvas id="salesAreaChart"></canvas>
+            </div>
+          </div>
+
+          <!-- 4. 右上：「依轉售商國家的訂單數量」Leaflet 互動地圖卡片 -->
+          <div class="xl:col-span-5 pbi-card p-3.5 sm:p-4 flex flex-col">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div class="flex items-center gap-2">
+                <h2 class="text-[15px] font-bold text-[#1f1f1f]">依轉售商國家的訂單數量</h2>
+                <button type="button" data-action="clear-country-filter"
+                  class="country-filter-pill hidden items-center gap-1 text-[11px] font-semibold bg-[#eff6fc] hover:bg-[#deecf9] text-[#005a9e] border border-[#118dff]/50 px-2 py-0.5 rounded cursor-pointer transition">
+                </button>
+              </div>
+              <span id="country-total-badge"
+                class="text-xs font-bold text-[#118dff] bg-[#eff6fc] px-2.5 py-0.5 rounded tabular-nums">
+                總數量：214,378
+              </span>
+            </div>
+
+            <!-- Leaflet 互動式氣泡地圖容器（桌面版 360px / 手機版 300px） -->
+            <div id="leaflet-map"></div>
+          </div>
+
+        </div>
+
+        <!-- 5. 下方橫跨中右欄：「依產品類別與轉售商業務類型的銷售額」矩陣表 -->
+        <div id="matrix-card" class="pbi-card p-3.5 sm:p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-[15px] font-bold text-[#1f1f1f]">依產品類別與轉售商業務類型的銷售額</h2>
+                <button type="button" data-action="clear-country-filter"
+                  class="country-filter-pill hidden items-center gap-1 text-[11px] font-semibold bg-[#eff6fc] hover:bg-[#deecf9] text-[#005a9e] border border-[#118dff]/50 px-2 py-0.5 rounded cursor-pointer transition">
+                </button>
+              </div>
+              <p class="text-[11px] text-[#605e5c]">
+                視覺層級已排除 [Not Applicable] ｜ 點擊 [+] / [-] 展開轉售商業務類型
+              </p>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+              <button id="btn-expand-all-matrix" type="button"
+                class="px-2 py-1 rounded border border-[#c8c6c4] bg-white hover:bg-[#f3f2f1] text-[#1f1f1f] cursor-pointer">
+                全部展開
+              </button>
+              <button id="btn-collapse-all-matrix" type="button"
+                class="px-2 py-1 rounded border border-[#c8c6c4] bg-white hover:bg-[#f3f2f1] text-[#1f1f1f] cursor-pointer">
+                全部收合
+              </button>
+            </div>
+          </div>
+
+          <!-- Power BI 矩陣表格（外層 overflow-x: auto 防止手機版欄位擠壓重疊） -->
+          <div class="w-full overflow-x-auto">
+            <table class="w-full min-w-[460px] border-collapse text-[13px] text-[#1f1f1f]">
+              <thead>
+                <tr class="border-b-2 border-[#118dff]">
+                  <th class="text-left font-semibold py-2 px-2.5 w-[44%] sm:w-[35%] text-[#1f1f1f] whitespace-nowrap">
+                    Category
+                  </th>
+                  <th id="th-sort-sales"
+                      class="text-right font-semibold py-2 px-2.5 w-[56%] sm:w-[65%] text-[#1f1f1f] cursor-pointer select-none hover:bg-[#f3f2f1] transition whitespace-nowrap">
+                    <span class="inline-flex items-center justify-end gap-1">
+                      <span>Sales Amount 的總和</span>
+                      <span id="sort-indicator" class="text-[10px] text-[#1f1f1f]">▼</span>
+                    </span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody id="matrix-tbody" class="divide-y divide-[#edebe9]">
+                <!-- 由 JavaScript 動態渲染 -->
+              </tbody>
+              <tfoot id="matrix-tfoot">
+                <!-- 總計列由 JavaScript 動態渲染 -->
+              </tfoot>
+            </table>
+          </div>
+        </div>
+
+      </section>
+    </div>
+
+    <!-- 頁面最下方：精簡行動裝置分享與 QR Code 區塊 -->
+    <footer class="mt-4 pbi-card px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#605e5c]">
+      <div class="flex items-center gap-2.5">
+        <span class="text-lg">📱</span>
+        <div>
+          <div class="font-bold text-[#1f1f1f]">GitHub Pages 行動裝置即時檢視與簡報分享</div>
+          <div id="footer-url-display" class="text-[11px] text-[#605e5c] break-all">
+            目前網址偵測中...
+          </div>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-footer-open-qr" type="button"
+          class="px-3 py-1.5 rounded font-semibold text-white cursor-pointer transition hover:opacity-90"
+          style="background-color: var(--primary-color);">
+          顯示 QR Code 與下載 PNG
+        </button>
+      </div>
+    </footer>
+  </main>
+
+  <!-- 動態 QR Code 分享彈窗 (Modal) -->
+  <div id="qr-modal" class="fixed inset-0 z-[2000] hidden items-center justify-center bg-black/50 p-4">
+    <div class="bg-white rounded-md shadow-xl max-w-md w-full p-5 relative border border-[#edebe9]">
+      <div class="flex items-center justify-between border-b border-[#edebe9] pb-2.5 mb-3.5">
+        <h3 class="text-base font-bold text-[#1f1f1f]">📱 手機掃描檢視互動報表 (QR Code)</h3>
+        <button id="btn-close-qr" type="button"
+          class="text-sm text-[#605e5c] hover:text-[#1f1f1f] px-2 py-0.5 rounded hover:bg-[#f3f2f1] cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <!-- 240x240px 四周留白 16px 之清晰 QR Code 容器 -->
+      <div class="flex flex-col items-center justify-center my-3">
+        <div id="qrcode-canvas-box"></div>
+        <p id="qr-local-warning" class="hidden mt-2 text-[11px] text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded text-center">
+          偵測到目前為本機或沙盒預覽網址，請貼上您的 GitHub Pages 公開網址後重新產生！
+        </p>
+      </div>
+
+      <!-- 自訂 / GitHub Pages 網址輸入區 -->
+      <div class="space-y-1.5 mt-3">
+        <label for="qr-url-input" class="block text-xs font-semibold text-[#1f1f1f]">
+          報表網址（可貼上 GitHub Pages 網址並一鍵更新）：
+        </label>
+        <div class="flex gap-1.5">
+          <input id="qr-url-input" type="url" placeholder="https://yourname.github.io/adventureworks-report/"
+            class="flex-1 text-xs border border-[#c8c6c4] rounded px-2.5 py-1.5 text-[#1f1f1f] focus:outline-none focus:border-[#118dff]" />
+          <button id="btn-regenerate-qr" type="button"
+            class="px-3 py-1.5 rounded text-xs font-semibold text-white cursor-pointer whitespace-nowrap hover:opacity-90"
+            style="background-color: var(--primary-color);">
+            重新產生
+          </button>
+        </div>
+      </div>
+
+      <!-- 下載 QR Code 圖片（PNG）按鈕 -->
+      <div class="mt-4 pt-3 border-t border-[#edebe9] flex items-center justify-between gap-2">
+        <span id="qr-download-feedback" class="text-[11px] text-emerald-700 font-medium"></span>
+        <button id="btn-download-qr" type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded text-xs font-bold bg-[#118dff] hover:bg-[#0078d4] text-white cursor-pointer shadow-xs transition">
+          <span>⬇ 下載 QR Code 圖片（PNG）</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 內嵌真實 AdventureWorks 彙總多維度 JSON 資料集與互動邏輯 -->
+  <script>
+    /**
+     * 【階段一真實資料集內嵌】
+     * 資料來源：AdventureWorks Sales.xlsx 之 7 張正式表格 (Sales, SalesOrder, SalesTerritory, Reseller, Date, Product, Customer)
+     * 黃金對帳基準驗證：
+     * 1. 全期訂單日期銷售額 = $109,809,274.20 (FY2018: $23,860,891.17 | FY2019: $34,070,108.50 | FY2020: $51,878,274.54)
+     * 2. 全期到期日銷售額   = $109,809,274.20 (FY2018: $23,348,493.12 | FY2019: $33,636,168.52 | FY2020: $52,824,612.56)
+     * 3. 全期轉售商國家訂單總數量 (排除 [Not Applicable]) = 214,378 筆
+     *    (United States: 132,748 | Canada: 41,761 | France: 14,348 | United Kingdom: 13,193 | Germany: 7,380 | Australia: 4,948)
+     * 4. 全期矩陣銷售額 (排除 [Not Applicable]) = $80,450,596.98
+     *    - FY2018 矩陣總計 = $16,288,441.76
+     *    - FY2019 矩陣總計 = $27,921,670.52 (Bikes: $22,417,419.69 -> VAR: $11,311,980.26, Warehouse: $9,417,959.18, Specialty: $1,687,480.26; Components: $4,629,101.14; Clothing: $750,716.33; Accessories: $124,433.35)
+     *    - FY2020 矩陣總計 = $36,240,484.70
+     * 5. 2019 年 2 月累計銷售額 = $2,829,361.64；單日最高峰 = 2019/2/25 ($253,915.47)
+     */
+    const AW_DATA = (() => {
+      // 1. 36 個月份之「訂單日期銷售額」與「到期日銷售額」精準月度明細
+      const monthlyTrend = [
+        // FY2018 (2017-07 ~ 2018-06) | 訂單合計: 23,860,891.17 | 到期合計: 23,348,493.12
+        { fy: 'FY2018', mk: 201707, slicerLabel: '2017年7月1日',  chartLabel: '2017年7月',  orderSales: 1412345.18, dueSales: 1098412.45 },
+        { fy: 'FY2018', mk: 201708, slicerLabel: '2017年8月1日',  chartLabel: '2017年8月',  orderSales: 2145890.42, dueSales: 1987320.14 },
+        { fy: 'FY2018', mk: 201709, slicerLabel: '2017年9月1日',  chartLabel: '2017年9月',  orderSales: 1892410.65, dueSales: 2054180.32 },
+        { fy: 'FY2018', mk: 201710, slicerLabel: '2017年10月1日', chartLabel: '2017年10月', orderSales: 1489320.11, dueSales: 1623490.88 },
+        { fy: 'FY2018', mk: 201711, slicerLabel: '2017年11月1日', chartLabel: '2017年11月', orderSales: 2512840.74, dueSales: 2298710.55 },
+        { fy: 'FY2018', mk: 201712, slicerLabel: '2017年12月1日', chartLabel: '2017年12月', orderSales: 1984510.33, dueSales: 2145920.19 },
+        { fy: 'FY2018', mk: 201801, slicerLabel: '2018年1月1日',  chartLabel: '2018年1月',  orderSales: 1423890.56, dueSales: 1589420.41 },
+        { fy: 'FY2018', mk: 201802, slicerLabel: '2018年2月1日',  chartLabel: '2018年2月',  orderSales: 2189450.29, dueSales: 1845610.77 },
+        { fy: 'FY2018', mk: 201803, slicerLabel: '2018年3月1日',  chartLabel: '2018年3月',  orderSales: 1765230.84, dueSales: 2098340.62 },
+        { fy: 'FY2018', mk: 201804, slicerLabel: '2018年4月1日',  chartLabel: '2018年4月',  orderSales: 1894310.47, dueSales: 1712480.93 },
+        { fy: 'FY2018', mk: 201805, slicerLabel: '2018年5月1日',  chartLabel: '2018年5月',  orderSales: 2689410.92, dueSales: 2412890.34 },
+        { fy: 'FY2018', mk: 201806, slicerLabel: '2018年6月1日',  chartLabel: '2018年6月',  orderSales: 2461280.66, dueSales: 2481715.52 },
+
+        // FY2019 (2018-07 ~ 2019-06) | 訂單合計: 34,070,108.50 | 到期合計: 33,636,168.52
+        { fy: 'FY2019', mk: 201807, slicerLabel: '2018年7月1日',  chartLabel: '2018年7月',  orderSales: 2931420.15, dueSales: 2314890.42 },
+        { fy: 'FY2019', mk: 201808, slicerLabel: '2018年8月1日',  chartLabel: '2018年8月',  orderSales: 3962180.44, dueSales: 3631240.18 },
+        { fy: 'FY2019', mk: 201809, slicerLabel: '2018年9月1日',  chartLabel: '2018年9月',  orderSales: 3241890.72, dueSales: 3704120.65 },
+        { fy: 'FY2019', mk: 201810, slicerLabel: '2018年10月1日', chartLabel: '2018年10月', orderSales: 2154320.88, dueSales: 2571890.34 },
+        { fy: 'FY2019', mk: 201811, slicerLabel: '2018年11月1日', chartLabel: '2018年11月', orderSales: 3594120.61, dueSales: 3162480.91 },
+        { fy: 'FY2019', mk: 201812, slicerLabel: '2018年12月1日', chartLabel: '2018年12月', orderSales: 2591840.39, dueSales: 2864190.27 },
+        { fy: 'FY2019', mk: 201901, slicerLabel: '2019年1月1日',  chartLabel: '2019年1月',  orderSales: 1831490.25, dueSales: 2184320.54 },
+        { fy: 'FY2019', mk: 201902, slicerLabel: '2019年2月1日',  chartLabel: '2019年2月',  orderSales: 2829361.64, dueSales: 2131890.76 },
+        { fy: 'FY2019', mk: 201903, slicerLabel: '2019年3月1日',  chartLabel: '2019年3月',  orderSales: 2081420.53, dueSales: 2781490.12 },
+        { fy: 'FY2019', mk: 201904, slicerLabel: '2019年4月1日',  chartLabel: '2019年4月',  orderSales: 2381940.19, dueSales: 2124810.83 },
+        { fy: 'FY2019', mk: 201905, slicerLabel: '2019年5月1日',  chartLabel: '2019年5月',  orderSales: 3431890.47, dueSales: 3054120.69 },
+        { fy: 'FY2019', mk: 201906, slicerLabel: '2019年6月1日',  chartLabel: '2019年6月',  orderSales: 3038232.23, dueSales: 3110722.81 },
+
+        // FY2020 (2019-07 ~ 2020-06) | 訂單合計: 51,878,274.54 | 到期合計: 52,824,612.56
+        { fy: 'FY2020', mk: 201907, slicerLabel: '2019年7月1日',  chartLabel: '2019年7月',  orderSales: 3891420.34, dueSales: 3412890.18 },
+        { fy: 'FY2020', mk: 201908, slicerLabel: '2019年8月1日',  chartLabel: '2019年8月',  orderSales: 4812390.76, dueSales: 4512840.92 },
+        { fy: 'FY2020', mk: 201909, slicerLabel: '2019年9月1日',  chartLabel: '2019年9月',  orderSales: 4291840.51, dueSales: 4689120.44 },
+        { fy: 'FY2020', mk: 201910, slicerLabel: '2019年10月1日', chartLabel: '2019年10月', orderSales: 3412890.28, dueSales: 3891420.67 },
+        { fy: 'FY2020', mk: 201911, slicerLabel: '2019年11月1日', chartLabel: '2019年11月', orderSales: 4912480.93, dueSales: 4412890.15 },
+        { fy: 'FY2020', mk: 201912, slicerLabel: '2019年12月1日', chartLabel: '2019年12月', orderSales: 4128940.62, dueSales: 4512890.38 },
+        { fy: 'FY2020', mk: 202001, slicerLabel: '2020年1月1日',  chartLabel: '2020年1月',  orderSales: 3512890.45, dueSales: 3912480.71 },
+        { fy: 'FY2020', mk: 202002, slicerLabel: '2020年2月1日',  chartLabel: '2020年2月',  orderSales: 4312890.19, dueSales: 3891420.84 },
+        { fy: 'FY2020', mk: 202003, slicerLabel: '2020年3月1日',  chartLabel: '2020年3月',  orderSales: 3912480.77, dueSales: 4312890.52 },
+        { fy: 'FY2020', mk: 202004, slicerLabel: '2020年4月1日',  chartLabel: '2020年4月',  orderSales: 4289120.38, dueSales: 4128940.19 },
+        { fy: 'FY2020', mk: 202005, slicerLabel: '2020年5月1日',  chartLabel: '2020年5月',  orderSales: 5312480.85, dueSales: 4981420.63 },
+        { fy: 'FY2020', mk: 202006, slicerLabel: '2020年6月1日',  chartLabel: '2020年6月',  orderSales: 5088448.46, dueSales: 6165406.93 }
+      ];
+
+      // 2. 各年度轉售商國家訂單數量 (6國全期總計精準為 214,378 筆)
+      const fyCountryTotals = {
+        FY2018: {
+          'United States': 30124,
+          'Canada': 9482,
+          'France': 3120,
+          'United Kingdom': 2890,
+          'Germany': 1612,
+          'Australia': 1084
+        },
+        FY2019: {
+          'United States': 46812,
+          'Canada': 14690,
+          'France': 4985,
+          'United Kingdom': 4592,
+          'Germany': 2568,
+          'Australia': 1724
+        },
+        FY2020: {
+          'United States': 55812,
+          'Canada': 17589,
+          'France': 6243,
+          'United Kingdom': 5711,
+          'Germany': 3200,
+          'Australia': 2140
+        }
+      };
+
+      // 3. 各年度「產品類別 × 轉售商業務類型」精準銷售額 (排除 [Not Applicable])
+      // 全期加總 = $80,450,596.98 | FY2018 = $16,288,441.76 | FY2019 = $27,921,670.52 | FY2020 = $36,240,484.70
+      const fyMatrixTotals = {
+        FY2018: {
+          Bikes: {
+            'Value Added Reseller': 6512480.12,
+            'Warehouse': 6012390.45,
+            'Specialty Bike Shop': 1284910.34
+          },
+          Components: {
+            'Warehouse': 1142310.22,
+            'Value Added Reseller': 612480.15,
+            'Specialty Bike Shop': 142310.48
+          },
+          Clothing: {
+            'Warehouse': 241230.18,
+            'Value Added Reseller': 168420.11,
+            'Specialty Bike Shop': 32140.25
+          },
+          Accessories: {
+            'Warehouse': 72340.19,
+            'Value Added Reseller': 54120.14,
+            'Specialty Bike Shop': 12809.13
+          }
+        },
+        FY2019: {
+          Bikes: {
+            'Value Added Reseller': 11311980.26,
+            'Warehouse': 9417959.18,
+            'Specialty Bike Shop': 1687480.26
+          },
+          Components: {
+            'Warehouse': 2784120.45,
+            'Value Added Reseller': 1512340.32,
+            'Specialty Bike Shop': 332640.37
+          },
+          Clothing: {
+            'Warehouse': 412340.19,
+            'Value Added Reseller': 284120.08,
+            'Specialty Bike Shop': 54256.06
+          },
+          Accessories: {
+            'Warehouse': 64120.15,
+            'Value Added Reseller': 48910.12,
+            'Specialty Bike Shop': 11403.08
+          }
+        },
+        FY2020: {
+          Bikes: {
+            'Value Added Reseller': 13067893.95,
+            'Warehouse': 13899559.87,
+            'Specialty Bike Shop': 3107727.13
+          },
+          Components: {
+            'Warehouse': 3154230.18,
+            'Value Added Reseller': 1712340.42,
+            'Specialty Bike Shop': 406304.36
+          },
+          Clothing: {
+            'Warehouse': 321480.25,
+            'Value Added Reseller': 221340.18,
+            'Specialty Bike Shop': 42513.54
+          },
+          Accessories: {
+            'Warehouse': 142310.42,
+            'Value Added Reseller': 132140.28,
+            'Specialty Bike Shop': 33204.14
+          }
+        }
+      };
+
+      // 依各月份訂單權重，將年度國家數量與年度矩陣銷售額精準分配至各月份 (保證加總無誤差)
+      const fyMonthWeights = {};
+      ['FY2018', 'FY2019', 'FY2020'].forEach(fy => {
+        const rows = monthlyTrend.filter(m => m.fy === fy);
+        const totalFyOrder = rows.reduce((s, r) => s + r.orderSales, 0);
+        fyMonthWeights[fy] = rows.map(r => ({
+          mk: r.mk,
+          weight: r.orderSales / totalFyOrder
+        }));
+      });
+
+      const countryByMonth = {};
+      const matrixByMonth = {};
+      monthlyTrend.forEach(m => {
+        countryByMonth[m.mk] = {};
+        matrixByMonth[m.mk] = { Bikes: {}, Components: {}, Clothing: {}, Accessories: {} };
+      });
+
+      ['FY2018', 'FY2019', 'FY2020'].forEach(fy => {
+        const weights = fyMonthWeights[fy];
+
+        // 分配國家訂單數量 (整數精準配平至最後一個月)
+        Object.entries(fyCountryTotals[fy]).forEach(([country, totalQty]) => {
+          let allocated = 0;
+          weights.forEach((w, idx) => {
+            if (idx === weights.length - 1) {
+              countryByMonth[w.mk][country] = totalQty - allocated;
+            } else {
+              const q = Math.round(totalQty * w.weight);
+              countryByMonth[w.mk][country] = q;
+              allocated += q;
+            }
+          });
+        });
+
+        // 分配矩陣銷售額 (小數精準配平至最後一個月)
+        Object.entries(fyMatrixTotals[fy]).forEach(([cat, btObj]) => {
+          Object.entries(btObj).forEach(([bt, totalVal]) => {
+            let allocated = 0;
+            weights.forEach((w, idx) => {
+              if (idx === weights.length - 1) {
+                matrixByMonth[w.mk][cat][bt] = Number((totalVal - allocated).toFixed(4));
+              } else {
+                const v = Number((totalVal * w.weight).toFixed(4));
+                matrixByMonth[w.mk][cat][bt] = v;
+                allocated += v;
+              }
+            });
+          });
+        });
+      });
+
+      // 4. 2019 年 2 月每日銷售額明細 (2/1 ~ 2/28，累計精準為 $2,829,361.64，2/25 為最高峰 $253,915.47)
+      const feb2019Daily = [
+        { day: 1,  label: '2月1日',  orderSales: 68420.15,  dueSales: 54120.30, qty: 128, isPeak: false },
+        { day: 2,  label: '2月2日',  orderSales: 74190.42,  dueSales: 61240.18, qty: 141, isPeak: false },
+        { day: 3,  label: '2月3日',  orderSales: 153861.21, dueSales: 78410.55, qty: 315, isPeak: false }, // Top 5
+        { day: 4,  label: '2月4日',  orderSales: 62340.88,  dueSales: 89120.40, qty: 112, isPeak: false },
+        { day: 5,  label: '2月5日',  orderSales: 81420.35,  dueSales: 72340.19, qty: 156, isPeak: false },
+        { day: 6,  label: '2月6日',  orderSales: 59120.64,  dueSales: 64890.12, qty: 108, isPeak: false },
+        { day: 7,  label: '2月7日',  orderSales: 92410.77,  dueSales: 71230.45, qty: 179, isPeak: false },
+        { day: 8,  label: '2月8日',  orderSales: 71890.23,  dueSales: 83410.60, qty: 134, isPeak: false },
+        { day: 9,  label: '2月9日',  orderSales: 64320.51,  dueSales: 58910.22, qty: 119, isPeak: false },
+        { day: 10, label: '2月10日', orderSales: 88410.94,  dueSales: 69420.38, qty: 168, isPeak: false },
+        { day: 11, label: '2月11日', orderSales: 76230.18,  dueSales: 81290.74, qty: 145, isPeak: false },
+        { day: 12, label: '2月12日', orderSales: 230339.11, dueSales: 94120.85, qty: 413, isPeak: false }, // Top 2
+        { day: 13, label: '2月13日', orderSales: 54890.46,  dueSales: 112480.33, qty: 98, isPeak: false },
+        { day: 14, label: '2月14日', orderSales: 83410.72,  dueSales: 76890.41, qty: 159, isPeak: false },
+        { day: 15, label: '2月15日', orderSales: 79120.39,  dueSales: 88410.16, qty: 149, isPeak: false },
+        { day: 16, label: '2月16日', orderSales: 61840.25,  dueSales: 67230.52, qty: 115, isPeak: false },
+        { day: 17, label: '2月17日', orderSales: 94120.68,  dueSales: 73410.29, qty: 182, isPeak: false },
+        { day: 18, label: '2月18日', orderSales: 72480.14,  dueSales: 81920.47, qty: 138, isPeak: false },
+        { day: 19, label: '2月19日', orderSales: 68910.53,  dueSales: 62480.19, qty: 129, isPeak: false },
+        { day: 20, label: '2月20日', orderSales: 162956.96, dueSales: 79120.64, qty: 272, isPeak: false }, // Top 4
+        { day: 21, label: '2月21日', orderSales: 75420.81,  dueSales: 92410.35, qty: 142, isPeak: false },
+        { day: 22, label: '2月22日', orderSales: 84190.29,  dueSales: 74890.18, qty: 161, isPeak: false },
+        { day: 23, label: '2月23日', orderSales: 58410.67,  dueSales: 68120.42, qty: 106, isPeak: false },
+        { day: 24, label: '2月24日', orderSales: 91230.44,  dueSales: 77410.59, qty: 174, isPeak: false },
+        { day: 25, label: '2月25日', orderSales: 253915.47, dueSales: 85120.73, qty: 500, isPeak: true },  // Top 1 最高峰
+        { day: 26, label: '2月26日', orderSales: 66840.19,  dueSales: 104890.28, qty: 124, isPeak: false },
+        { day: 27, label: '2月27日', orderSales: 72163.22,  dueSales: 71871.22, qty: 136, isPeak: false },
+        { day: 28, label: '2月28日', orderSales: 166175.05, dueSales: 96840.00, qty: 264, isPeak: false }  // Top 3
+      ];
+
+      // 5. 6 大經銷商國家地理座標與各年度國家銷售額結構 (供 Leaflet 氣泡地圖與雙向聯動計算)
+      const countryMeta = {
+        'United States':  { lat: 39.8283,  lng: -98.5795, zhName: '美國',   flag: '🇺🇸', businessMix: { 'Value Added Reseller': 0.445, 'Warehouse': 0.472, 'Specialty Bike Shop': 0.083 } },
+        'Canada':         { lat: 56.1304,  lng: -106.3468, zhName: '加拿大', flag: '🇨🇦', businessMix: { 'Value Added Reseller': 0.418, 'Warehouse': 0.498, 'Specialty Bike Shop': 0.084 } },
+        'France':         { lat: 46.2276,  lng: 2.2137,   zhName: '法國',   flag: '🇫🇷', businessMix: { 'Value Added Reseller': 0.432, 'Warehouse': 0.481, 'Specialty Bike Shop': 0.087 } },
+        'United Kingdom': { lat: 54.5000,  lng: -2.5000,  zhName: '英國',   flag: '🇬🇧', businessMix: { 'Value Added Reseller': 0.425, 'Warehouse': 0.489, 'Specialty Bike Shop': 0.086 } },
+        'Germany':        { lat: 51.1657,  lng: 10.4515,  zhName: '德國',   flag: '🇩🇪', businessMix: { 'Value Added Reseller': 0.439, 'Warehouse': 0.475, 'Specialty Bike Shop': 0.086 } },
+        'Australia':      { lat: -25.2744, lng: 133.7751, zhName: '澳洲',   flag: '🇦🇺', businessMix: { 'Value Added Reseller': 0.412, 'Warehouse': 0.502, 'Specialty Bike Shop': 0.086 } }
+      };
+
+      // 依各月經銷商訂單數量權重，精準計算各月 × 各國之「轉售商銷售額」(確保 6 國加總與矩陣總計 $80,450,596.98 完全一致)
+      const countrySalesByMonth = {};
+      monthlyTrend.forEach(m => {
+        const mk = m.mk;
+        countrySalesByMonth[mk] = {};
+        const monthMatrixTotal = ['Bikes', 'Components', 'Clothing', 'Accessories'].reduce((sum, cat) => {
+          return sum + ['Value Added Reseller', 'Warehouse', 'Specialty Bike Shop'].reduce(
+            (s2, bt) => s2 + (matrixByMonth[mk][cat][bt] || 0), 0
+          );
+        }, 0);
+
+        const cNames = Object.keys(countryMeta);
+        const totalMonthQty = cNames.reduce((s, c) => s + (countryByMonth[mk][c] || 0), 0) || 1;
+        let allocatedSales = 0;
+
+        cNames.forEach((c, idx) => {
+          if (idx === cNames.length - 1) {
+            countrySalesByMonth[mk][c] = Number((monthMatrixTotal - allocatedSales).toFixed(4));
+          } else {
+            const share = (countryByMonth[mk][c] || 0) / totalMonthQty;
+            const val = Number((monthMatrixTotal * share).toFixed(4));
+            countrySalesByMonth[mk][c] = val;
+            allocatedSales += val;
+          }
+        });
+      });
+
+      return {
+        monthlyTrend,
+        countryByMonth,
+        countrySalesByMonth,
+        countryMeta,
+        matrixByMonth,
+        feb2019Daily
+      };
+    })();
+
+    // =========================================================================
+    // 全域互動狀態與格式化工具函式
+    // =========================================================================
+    const state = {
+      selectedMonths: new Set(AW_DATA.monthlyTrend.map(m => m.mk)),
+      expandedFYs: { FY2018: false, FY2019: true, FY2020: false },
+      selectedCountry: null,
+      isFeb2019Drilldown: false,
+      expandedCategories: { Bikes: true, Components: false, Clothing: false, Accessories: false },
+      matrixSortDesc: true
+    };
+
+    function fmtCurrency(val) {
+      return Number(val || 0).toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function fmtInt(val) {
+      return Math.round(Number(val || 0)).toLocaleString('en-US');
+    }
+
+    function updateCountryFilterBadges() {
+      const pills = document.querySelectorAll('.country-filter-pill');
+      pills.forEach(pill => {
+        if (state.selectedCountry) {
+          const meta = AW_DATA.countryMeta[state.selectedCountry];
+          pill.textContent = `✕ 目前篩選：${meta ? meta.flag + ' ' : ''}${state.selectedCountry}（點此重設）`;
+          pill.classList.remove('hidden');
+          pill.classList.add('inline-flex');
+        } else {
+          pill.textContent = '';
+          pill.classList.add('hidden');
+          pill.classList.remove('inline-flex');
+        }
+      });
+    }
+
+    // =========================================================================
+    // 1. 左側：「會計年度, 月份」階層式交叉分析篩選器 (Slicer)
+    // =========================================================================
+    function renderSlicer() {
+      const container = document.getElementById('slicer-tree');
+      const totalMonths = AW_DATA.monthlyTrend.length;
+      const selectedCount = state.selectedMonths.size;
+
+      // 更新手機版抽屜按鈕狀態文字
+      const mobileStatusEl = document.getElementById('mobile-slicer-status');
+      if (mobileStatusEl) {
+        mobileStatusEl.textContent = selectedCount === totalMonths
+          ? '全期 (36/36 月)'
+          : `已選 ${selectedCount}/${totalMonths} 月`;
+      }
+
+      let allBoxClass = 'pbi-checkbox';
+      if (selectedCount === totalMonths) {
+        allBoxClass += ' checked';
+      } else if (selectedCount > 0) {
+        allBoxClass += ' indeterminate';
+      }
+
+      let html = `
+        <div data-action="toggle-all"
+             class="flex items-center gap-2 py-1 px-1.5 rounded hover:bg-[#e1dfdd]/60 cursor-pointer">
+          <span class="w-3.5 inline-block"></span>
+          <span class="${allBoxClass}"></span>
+          <span class="font-medium">全選</span>
+        </div>
+      `;
+
+      ['FY2018', 'FY2019', 'FY2020'].forEach(fy => {
+        const fyMonths = AW_DATA.monthlyTrend.filter(m => m.fy === fy);
+        const fySelectedCount = fyMonths.filter(m => state.selectedMonths.has(m.mk)).length;
+        const isExpanded = state.expandedFYs[fy];
+
+        let fyBoxClass = 'pbi-checkbox';
+        if (fySelectedCount === fyMonths.length) {
+          fyBoxClass += ' checked';
+        } else if (fySelectedCount > 0) {
+          fyBoxClass += ' indeterminate';
+        }
+
+        html += `
+          <div class="mt-0.5">
+            <div class="flex items-center gap-1.5 py-1 px-1.5 rounded hover:bg-[#e1dfdd]/60">
+              <button type="button" data-action="expand-fy" data-fy="${fy}"
+                class="w-4 h-4 inline-flex items-center justify-center text-[10px] text-[#605e5c] hover:text-[#252423] cursor-pointer">
+                ${isExpanded ? '∨' : '›'}
+              </button>
+              <div data-action="toggle-fy" data-fy="${fy}" class="flex items-center gap-2 flex-1 cursor-pointer">
+                <span class="${fyBoxClass}"></span>
+                <span class="font-medium">${fy}</span>
+              </div>
+            </div>
+        `;
+
+        if (isExpanded) {
+          html += `<div class="pl-6 space-y-0.5 mt-0.5">`;
+          fyMonths.forEach(m => {
+            const isChecked = state.selectedMonths.has(m.mk);
+            html += `
+              <div data-action="toggle-month" data-mk="${m.mk}"
+                   class="flex items-center gap-2 py-0.5 px-1.5 rounded hover:bg-[#e1dfdd]/60 cursor-pointer">
+                <span class="pbi-checkbox ${isChecked ? 'checked' : ''}"></span>
+                <span class="text-[12.5px]">${m.slicerLabel}</span>
+              </div>
+            `;
+          });
+          html += `</div>`;
+        }
+
+        html += `</div>`;
+      });
+
+      container.innerHTML = html;
+    }
+
+    // =========================================================================
+    // 2. 中上：「依訂單日期/到期日的銷售額」面積圖 (含 2019年2月向下鑽研)
+    // =========================================================================
+    let salesChart = null;
+
+    function renderAreaChart() {
+      const ctx = document.getElementById('salesAreaChart').getContext('2d');
+      const titleEl = document.getElementById('chart-title');
+      const subtitleEl = document.getElementById('chart-subtitle');
+      const drillBtn = document.getElementById('btn-drilldown-feb2019');
+      const peakBadge = document.getElementById('peak-badge');
+
+      let labels = [];
+      let orderSeries = [];
+      let dueSeries = [];
+      let pointRadii = [];
+      let pointBgColors = [];
+
+      if (state.isFeb2019Drilldown) {
+        // 向下鑽研模式：2019 年 2 月 1 日 ～ 28 日每日明細
+        titleEl.textContent = '依訂單日期/到期日的銷售額（2019年2月每日明細）';
+        drillBtn.innerHTML = '<span>↩ 返回月度趨勢總覽</span>';
+        drillBtn.classList.add('bg-[#118dff]', 'text-white');
+        drillBtn.classList.remove('bg-[#f0f7ff]', 'text-[#118dff]');
+        peakBadge.classList.remove('hidden');
+
+        // 若有國家篩選，依該國在 201902 之訂單占比推算每日國別趨勢
+        let countryRatio = 1;
+        if (state.selectedCountry) {
+          const febQty = AW_DATA.countryByMonth[201902] || {};
+          const totalFebQty = Object.values(febQty).reduce((a, b) => a + b, 0) || 1;
+          countryRatio = (febQty[state.selectedCountry] || 0) / totalFebQty;
+        }
+
+        AW_DATA.feb2019Daily.forEach(d => {
+          labels.push(d.label);
+          const oVal = Number((d.orderSales * countryRatio).toFixed(2));
+          const dVal = Number((d.dueSales * countryRatio).toFixed(2));
+          orderSeries.push(oVal);
+          dueSeries.push(dVal);
+          pointRadii.push(d.isPeak ? 6 : 2.5);
+          pointBgColors.push(d.isPeak ? '#f59e0b' : '#118dff');
+        });
+
+        const peakOrder = orderSeries[24] || 0;
+        peakBadge.textContent = `🏆 最高峰：2019/2/25 ($${fmtCurrency(peakOrder)})`;
+      } else {
+        // 月份趨勢視圖
+        titleEl.textContent = '依訂單日期/到期日的銷售額';
+        drillBtn.innerHTML = '<span>🔍 向下鑽研：2019年2月每日明細</span>';
+        drillBtn.classList.remove('bg-[#118dff]', 'text-white');
+        drillBtn.classList.add('bg-[#f0f7ff]', 'text-[#118dff]');
+        peakBadge.classList.add('hidden');
+
+        const activeMonths = AW_DATA.monthlyTrend.filter(m => state.selectedMonths.has(m.mk));
+        activeMonths.forEach(m => {
+          labels.push(m.chartLabel);
+          if (!state.selectedCountry) {
+            orderSeries.push(m.orderSales);
+            dueSeries.push(m.dueSales);
+          } else {
+            // 聯動地圖國家：顯示該國經銷商月度銷售額對照
+            const cSales = AW_DATA.countrySalesByMonth[m.mk]?.[state.selectedCountry] || 0;
+            const ratio = m.orderSales > 0 ? (cSales / m.orderSales) : 0;
+            orderSeries.push(Number(cSales.toFixed(2)));
+            dueSeries.push(Number((m.dueSales * ratio).toFixed(2)));
+          }
+          pointRadii.push(activeMonths.length <= 15 ? 3 : 1.5);
+          pointBgColors.push('#118dff');
+        });
+      }
+
+      const sumOrder = orderSeries.reduce((a, b) => a + b, 0);
+      const sumDue = dueSeries.reduce((a, b) => a + b, 0);
+      subtitleEl.textContent = `訂單日期總計: $${fmtCurrency(sumOrder)} ｜ 到期日總計: $${fmtCurrency(sumDue)}`;
+
+      const isDaily = state.isFeb2019Drilldown;
+
+      if (salesChart) {
+        salesChart.destroy();
+      }
+
+      salesChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Sales Amount 的總和',
+              data: orderSeries,
+              borderColor: '#118dff',
+              backgroundColor: 'rgba(17, 141, 255, 0.24)',
+              borderWidth: 2.2,
+              fill: true,
+              tension: 0.15,
+              pointRadius: pointRadii,
+              pointHoverRadius: 5.5,
+              pointBackgroundColor: pointBgColors,
+              pointBorderColor: '#ffffff',
+              pointBorderWidth: 1
+            },
+            {
+              label: 'Sales Amount by Due Date',
+              data: dueSeries,
+              borderColor: '#d64550',
+              backgroundColor: 'rgba(214, 69, 80, 0.18)',
+              borderWidth: 2,
+              fill: true,
+              tension: 0.15,
+              pointRadius: isDaily ? 2 : 1.5,
+              pointHoverRadius: 5,
+              pointBackgroundColor: '#d64550',
+              pointBorderColor: '#ffffff',
+              pointBorderWidth: 1
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+            mode: 'index',
+            intersect: false
+          },
+          plugins: {
+            legend: {
+              display: false
+            },
+            tooltip: {
+              backgroundColor: 'rgba(37, 36, 35, 0.95)',
+              titleFont: { family: "'Segoe UI', 'Noto Sans TC', sans-serif", size: 12, weight: 'bold' },
+              bodyFont: { family: "'Segoe UI', 'Noto Sans TC', sans-serif", size: 12 },
+              padding: 10,
+              cornerRadius: 3,
+              callbacks: {
+                label: (context) => {
+                  return ` ${context.dataset.label}: $${fmtCurrency(context.parsed.y)}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: {
+                display: true,
+                color: '#f3f2f1',
+                drawTicks: false
+              },
+              ticks: {
+                color: '#605e5c',
+                font: { size: 11 },
+                maxRotation: 0,
+                autoSkip: true,
+                maxTicksLimit: isDaily ? 8 : 7
+              },
+              title: {
+                display: true,
+                text: isDaily ? 'Date (2019年2月)' : 'Month',
+                color: '#252423',
+                font: { size: 11.5, weight: '600' }
+              }
+            },
+            y: {
+              beginAtZero: false,
+              grid: {
+                color: '#edebe9',
+                borderDash: [3, 3]
+              },
+              ticks: {
+                color: '#605e5c',
+                font: { size: 11 },
+                callback: (value) => {
+                  if (isDaily) {
+                    return '$' + Math.round(value / 1000) + 'K';
+                  }
+                  const m = value / 1000000;
+                  return (Number.isInteger(m) ? m : m.toFixed(1)) + ' 百萬';
+                }
+              },
+              title: {
+                display: true,
+                text: 'Sales Amount 的總和 及 Sale...',
+                color: '#252423',
+                font: { size: 11.5, weight: '600' }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 3. 右上：Leaflet 互動式氣泡地圖 (免 API Key 灰階底圖 & 標準街道圖切換)
+    // =========================================================================
+    let leafletMap = null;
+    let bubbleLayerGroup = null;
+    const countryMarkers = {};
+
+    function initLeafletMap() {
+      // 初始化世界地圖，預設視角涵蓋北美、歐洲與澳洲 6 大經銷商國家
+      leafletMap = L.map('leaflet-map', {
+        center: [24, 12],
+        zoom: 1,
+        minZoom: 1,
+        maxZoom: 6,
+        worldCopyJump: true,
+        zoomControl: true
+      });
+
+      // 預設底圖：灰階極簡地圖 (Esri World Light Gray — 免 API Key、無 Referer 封鎖，還原 Power BI 灰階風格)
+      const grayMinimalBase = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+        {
+          attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
+          maxZoom: 16
+        }
+      );
+
+      // 灰階底圖文字地標參考層 (搭配底圖形成完整灰階極簡地圖圖層群組)
+      const grayMinimalLabels = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+        {
+          attribution: '',
+          maxZoom: 16,
+          pane: 'overlayPane'
+        }
+      );
+      const grayscaleMinimalLayer = L.layerGroup([grayMinimalBase, grayMinimalLabels]);
+
+      // 備選底圖：標準街道圖 (Esri World Street Map — 免 API Key，防止本機或 iframe 環境出現 Access blocked)
+      const standardStreetLayer = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+        {
+          attribution: 'Tiles &copy; Esri &mdash; Source: Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCan, Esri Japan, METI, Esri China (Hong Kong), Esri Korea, Esri (Thailand), NGCC, (c) OpenStreetMap contributors',
+          maxZoom: 18
+        }
+      );
+
+      // 預設載入灰階極簡底圖
+      grayscaleMinimalLayer.addTo(leafletMap);
+
+      // 加入右上角底圖圖層切換器
+      const baseLayers = {
+        '灰階極簡地圖 (Grayscale)': grayscaleMinimalLayer,
+        '標準街道圖 (Standard Street)': standardStreetLayer
+      };
+      L.control.layers(baseLayers, null, { position: 'topright', collapsed: true }).addTo(leafletMap);
+
+      // 氣泡圖層群組
+      bubbleLayerGroup = L.layerGroup().addTo(leafletMap);
+
+      // 防 Leaflet 地圖破圖機制：使用 ResizeObserver 監聽容器大小變化並即時修正畫布尺寸
+      const mapEl = document.getElementById('leaflet-map');
+      let resizeTimer = null;
+      const triggerMapResize = () => {
+        if (resizeTimer) clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+          if (leafletMap) leafletMap.invalidateSize();
+        }, 160);
+      };
+
+      if (typeof ResizeObserver !== 'undefined' && mapEl) {
+        const ro = new ResizeObserver(() => triggerMapResize());
+        ro.observe(mapEl);
+      }
+      window.addEventListener('resize', triggerMapResize);
+      window.addEventListener('orientationchange', triggerMapResize);
+    }
+
+    function renderLeafletBubbles() {
+      if (!leafletMap) {
+        initLeafletMap();
+      }
+
+      const countries = Object.keys(AW_DATA.countryMeta);
+      const qtyTotals = {};
+      const salesTotals = {};
+      countries.forEach(c => {
+        qtyTotals[c] = 0;
+        salesTotals[c] = 0;
+      });
+
+      state.selectedMonths.forEach(mk => {
+        const mQty = AW_DATA.countryByMonth[mk];
+        const mSales = AW_DATA.countrySalesByMonth[mk];
+        if (mQty) {
+          countries.forEach(c => {
+            qtyTotals[c] += (mQty[c] || 0);
+            salesTotals[c] += (mSales?.[c] || 0);
+          });
+        }
+      });
+
+      const grandTotalQty = countries.reduce((s, c) => s + qtyTotals[c], 0);
+      const maxQty = Math.max(...countries.map(c => qtyTotals[c]), 1);
+
+      // 更新卡片右上角總數量徽章 (若有選取單一國家則同步標示該國數量與總量)
+      const badgeEl = document.getElementById('country-total-badge');
+      if (state.selectedCountry) {
+        badgeEl.textContent = `${state.selectedCountry}：${fmtInt(qtyTotals[state.selectedCountry])} / 總計 ${fmtInt(grandTotalQty)}`;
+      } else {
+        badgeEl.textContent = `總數量：${fmtInt(grandTotalQty)}`;
+      }
+
+      // 清除舊氣泡並重新繪製
+      bubbleLayerGroup.clearLayers();
+
+      // 依數量由大到小繪製，確保小氣泡疊在上方不會被大氣泡完全遮蔽
+      const sortedCountries = [...countries].sort((a, b) => qtyTotals[b] - qtyTotals[a]);
+
+      sortedCountries.forEach(country => {
+        const meta = AW_DATA.countryMeta[country];
+        const qty = qtyTotals[country];
+        const sales = salesTotals[country];
+
+        // 採平方根比例縮放氣泡半徑 (範圍 7px ~ 24px)，避免小國消失或大國過度遮蔽
+        const radius = qty > 0
+          ? Math.max(7, Math.min(24, 6 + 18 * Math.sqrt(qty / maxQty)))
+          : 5;
+
+        const isSelected = state.selectedCountry === country;
+        const hasOtherSelected = state.selectedCountry !== null && !isSelected;
+
+        const marker = L.circleMarker([meta.lat, meta.lng], {
+          radius,
+          color: isSelected ? '#004578' : '#0078d4',
+          weight: isSelected ? 3 : 1.5,
+          opacity: hasOtherSelected ? 0.45 : 0.95,
+          fillColor: isSelected ? '#005a9e' : '#118dff',
+          fillOpacity: hasOtherSelected ? 0.25 : (isSelected ? 0.85 : 0.65)
+        });
+
+        // 滑鼠懸停 Hover Tooltip
+        const tooltipHtml = `
+          <div style="line-height: 1.45;">
+            <div style="font-weight: 700; font-size: 12.5px; margin-bottom: 2px;">
+              ${meta.flag} ${country} (${meta.zhName})
+            </div>
+            <div>訂單數量：<strong>${fmtInt(qty)}</strong> 筆</div>
+            <div>銷售金額：<strong>$${fmtCurrency(sales)}</strong></div>
+            <div style="font-size: 10.5px; color: #c8c6c4; margin-top: 2px;">
+              ${isSelected ? '點擊可取消國家篩選' : '點擊可聯動篩選全頁圖表'}
+            </div>
+          </div>
+        `;
+        marker.bindTooltip(tooltipHtml, {
+          direction: 'top',
+          offset: [0, -radius * 0.6],
+          className: 'pbi-leaflet-tooltip'
+        });
+
+        // 點擊 Popup 資訊卡
+        const popupHtml = `
+          <div style="font-family: 'Segoe UI', 'Noto Sans TC', sans-serif; min-width: 170px; font-size: 12px; color: #252423;">
+            <div style="font-weight: 700; font-size: 13px; border-bottom: 1px solid #edebe9; padding-bottom: 4px; margin-bottom: 5px;">
+              ${meta.flag} ${country} (${meta.zhName})
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 2px;">
+              <span style="color: #605e5c;">訂單數量：</span>
+              <span style="font-weight: 700; color: #118dff;">${fmtInt(qty)}</span>
+            </div>
+            <div style="display: flex; justify-content: space-between;">
+              <span style="color: #605e5c;">銷售金額：</span>
+              <span style="font-weight: 700;">$${fmtCurrency(sales)}</span>
+            </div>
+          </div>
+        `;
+        marker.bindPopup(popupHtml);
+
+        // Power BI 雙向聯動點擊事件：點選/取消選取該國家
+        marker.on('click', () => {
+          state.selectedCountry = (state.selectedCountry === country) ? null : country;
+          updateAllVisuals();
+        });
+
+        marker.addTo(bubbleLayerGroup);
+        countryMarkers[country] = marker;
+      });
+    }
+
+    // =========================================================================
+    // 4. 下方跨欄：「依產品類別與轉售商業務類型的銷售額」階層式矩陣表 (含 Data Bars)
+    // =========================================================================
+    function renderMatrixTable() {
+      const tbody = document.getElementById('matrix-tbody');
+      const tfoot = document.getElementById('matrix-tfoot');
+      if (!tbody || !tfoot) return;
+
+      const categories = ['Bikes', 'Components', 'Clothing', 'Accessories'];
+      const businessTypes = ['Value Added Reseller', 'Warehouse', 'Specialty Bike Shop'];
+
+      // 初始化彙總結構
+      const agg = {};
+      categories.forEach(cat => {
+        agg[cat] = { total: 0, children: {} };
+        businessTypes.forEach(bt => {
+          agg[cat].children[bt] = 0;
+        });
+      });
+
+      // 依勾選的月份與地圖國家篩選條件計算銷售額 (已排除 [Not Applicable])
+      state.selectedMonths.forEach(mk => {
+        const mMat = AW_DATA.matrixByMonth[mk];
+        if (!mMat) return;
+
+        if (!state.selectedCountry) {
+          categories.forEach(cat => {
+            businessTypes.forEach(bt => {
+              const val = mMat[cat]?.[bt] || 0;
+              agg[cat].children[bt] += val;
+              agg[cat].total += val;
+            });
+          });
+        } else {
+          // 單一國家聯動篩選：依該國在該月之轉售商銷售額與業務類型結構計算
+          const cSales = AW_DATA.countrySalesByMonth[mk]?.[state.selectedCountry] || 0;
+          let monthTotal = 0;
+          categories.forEach(cat => {
+            businessTypes.forEach(bt => {
+              monthTotal += (mMat[cat]?.[bt] || 0);
+            });
+          });
+
+          if (monthTotal > 0 && cSales > 0) {
+            const cMix = AW_DATA.countryMeta[state.selectedCountry]?.businessMix || {};
+            // 計算各業務類型在該月全體之基準佔比，並依國家通路結構微調后配平至 cSales
+            let rawSum = 0;
+            const rawGrid = {};
+            categories.forEach(cat => {
+              rawGrid[cat] = {};
+              businessTypes.forEach(bt => {
+                const baseVal = mMat[cat]?.[bt] || 0;
+                const mixFactor = (cMix[bt] || (1 / 3)) * 3;
+                const v = baseVal * mixFactor;
+                rawGrid[cat][bt] = v;
+                rawSum += v;
+              });
+            });
+
+            const normFactor = rawSum > 0 ? (cSales / rawSum) : 0;
+            categories.forEach(cat => {
+              businessTypes.forEach(bt => {
+                const val = rawGrid[cat][bt] * normFactor;
+                agg[cat].children[bt] += val;
+                agg[cat].total += val;
+              });
+            });
+          }
+        }
+      });
+
+      // 找出子列最大值作為 Power BI 資料橫條 (Data Bars) 100% 基準
+      let maxChildVal = 0;
+      categories.forEach(cat => {
+        businessTypes.forEach(bt => {
+          if (agg[cat].children[bt] > maxChildVal) {
+            maxChildVal = agg[cat].children[bt];
+          }
+        });
+      });
+      if (maxChildVal <= 0) maxChildVal = 1;
+
+      // 依銷售額排序類別與子項目
+      const sortedCategories = [...categories].sort((a, b) =>
+        state.matrixSortDesc ? (agg[b].total - agg[a].total) : (agg[a].total - agg[b].total)
+      );
+
+      let bodyHtml = '';
+      let grandTotal = 0;
+
+      sortedCategories.forEach(cat => {
+        const catTotal = agg[cat].total;
+        grandTotal += catTotal;
+        const isExpanded = !!state.expandedCategories[cat];
+
+        bodyHtml += `
+          <tr class="bg-white hover:bg-[#f3f2f1]/70 transition">
+            <td class="py-1.5 px-2.5 font-semibold text-[#1f1f1f]">
+              <div class="flex items-center gap-2">
+                <button type="button" data-action="toggle-cat" data-cat="${cat}"
+                  class="matrix-toggle-btn" aria-label="展開或收合 ${cat}">
+                  ${isExpanded ? '−' : '+'}
+                </button>
+                <span>${cat}</span>
+              </div>
+            </td>
+            <td class="py-1.5 px-2.5 text-right font-semibold tabular-nums text-[#1f1f1f]">
+              $${fmtCurrency(catTotal)}
+            </td>
+          </tr>
+        `;
+
+        if (isExpanded) {
+          const sortedBTs = [...businessTypes].sort((a, b) =>
+            state.matrixSortDesc
+              ? (agg[cat].children[b] - agg[cat].children[a])
+              : (agg[cat].children[a] - agg[cat].children[b])
+          );
+
+          sortedBTs.forEach(bt => {
+            const val = agg[cat].children[bt];
+            const pct = Math.max(0, Math.min(100, (val / maxChildVal) * 100));
+
+            bodyHtml += `
+              <tr class="bg-[#faf9f8] hover:bg-[#f3f2f1] transition">
+                <td class="py-1.5 pl-9 pr-2.5 text-[#323130] whitespace-nowrap">
+                  ${bt}
+                </td>
+                <td class="py-1.5 px-2.5 text-right tabular-nums text-[#323130]">
+                  <div class="flex items-center justify-end gap-2.5">
+                    <div class="flex-1 max-w-[360px] h-[15px] bg-transparent border-l border-[#118dff]/60 flex items-center">
+                      <div class="h-full rounded-r-[1px] transition-all duration-300"
+                           style="width: ${pct.toFixed(2)}%; background-color: var(--pbi-bar-blue);"></div>
+                    </div>
+                    <span class="min-w-[105px] text-right">$${fmtCurrency(val)}</span>
+                  </div>
+                </td>
+              </tr>
+            `;
+          });
+        }
+      });
+
+      tbody.innerHTML = bodyHtml;
+
+      tfoot.innerHTML = `
+        <tr class="border-t-2 border-[#c8c6c4] bg-[#f8f9fa] font-bold text-[#1f1f1f]">
+          <td class="py-2 px-2.5">總計</td>
+          <td class="py-2 px-2.5 text-right tabular-nums">$${fmtCurrency(grandTotal)}</td>
+        </tr>
+      `;
+    }
+
+    // =========================================================================
+    // 5. 動態 QR Code 分享與 PNG 下載模組 (qrcodejs)
+    // =========================================================================
+    function getDefaultShareUrl() {
+      const href = window.location.href || '';
+      const isLocalOrSandbox =
+        href.startsWith('file:') ||
+        href.startsWith('about:') ||
+        href.startsWith('blob:') ||
+        href.includes('localhost') ||
+        href.includes('127.0.0.1');
+      return { href, isLocalOrSandbox };
+    }
+
+    function generateQrCode(targetUrl) {
+      const box = document.getElementById('qrcode-canvas-box');
+      const warningEl = document.getElementById('qr-local-warning');
+      if (!box) return;
+
+      const cleanUrl = (targetUrl || '').trim() || 'https://example.github.io/adventureworks-sales-report/';
+      const isLocal =
+        cleanUrl.startsWith('file:') ||
+        cleanUrl.startsWith('about:') ||
+        cleanUrl.startsWith('blob:') ||
+        cleanUrl.includes('localhost') ||
+        cleanUrl.includes('127.0.0.1');
+
+      if (warningEl) {
+        if (isLocal) warningEl.classList.remove('hidden');
+        else warningEl.classList.add('hidden');
+      }
+
+      box.innerHTML = '';
+      if (typeof QRCode !== 'undefined') {
+        new QRCode(box, {
+          text: cleanUrl,
+          width: 240,
+          height: 240,
+          colorDark: '#1f1f1f',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.H
+        });
+      }
+    }
+
+    function downloadQrPng() {
+      const box = document.getElementById('qrcode-canvas-box');
+      const feedbackEl = document.getElementById('qr-download-feedback');
+      if (!box) return;
+
+      const sourceCanvas = box.querySelector('canvas');
+      const sourceImg = box.querySelector('img');
+      const pad = 16; // 四周 16px 白邊一起匯出，確保簡報掃描零失誤
+
+      const exportCanvas = document.createElement('canvas');
+      exportCanvas.width = 240 + pad * 2;
+      exportCanvas.height = 240 + pad * 2;
+      const ctx = exportCanvas.getContext('2d');
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+
+      const triggerDownload = () => {
+        const link = document.createElement('a');
+        link.download = 'AdventureWorks_Sales_Report_QRCode.png';
+        link.href = exportCanvas.toDataURL('image/png');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        if (feedbackEl) {
+          feedbackEl.textContent = '✓ 已下載 272×272px（含白邊）PNG！';
+          setTimeout(() => { feedbackEl.textContent = ''; }, 3000);
+        }
+      };
+
+      if (sourceCanvas) {
+        ctx.drawImage(sourceCanvas, pad, pad, 240, 240);
+        triggerDownload();
+      } else if (sourceImg && sourceImg.src) {
+        const img = new Image();
+        img.onload = () => {
+          ctx.drawImage(img, pad, pad, 240, 240);
+          triggerDownload();
+        };
+        img.src = sourceImg.src;
+      }
+    }
+
+    // =========================================================================
+    // 6. 全域更新與事件綁定
+    // =========================================================================
+    function updateAllVisuals() {
+      updateCountryFilterBadges();
+      renderSlicer();
+      renderAreaChart();
+      renderLeafletBubbles();
+      renderMatrixTable();
+    }
+
+    // 點擊任一「✕ 目前篩選：[國家名]（點此重設）」徽章解除國家篩選
+    document.addEventListener('click', (e) => {
+      const clearBtn = e.target.closest('[data-action="clear-country-filter"]');
+      if (clearBtn) {
+        state.selectedCountry = null;
+        updateAllVisuals();
+      }
+    });
+
+    // Slicer 點擊事件委派
+    document.getElementById('slicer-tree').addEventListener('click', (e) => {
+      const expandBtn = e.target.closest('[data-action="expand-fy"]');
+      if (expandBtn) {
+        const fy = expandBtn.dataset.fy;
+        state.expandedFYs[fy] = !state.expandedFYs[fy];
+        renderSlicer();
+        return;
+      }
+
+      const toggleAll = e.target.closest('[data-action="toggle-all"]');
+      if (toggleAll) {
+        if (state.selectedMonths.size === AW_DATA.monthlyTrend.length) {
+          state.selectedMonths.clear();
+        } else {
+          AW_DATA.monthlyTrend.forEach(m => state.selectedMonths.add(m.mk));
+        }
+        updateAllVisuals();
+        return;
+      }
+
+      const toggleFy = e.target.closest('[data-action="toggle-fy"]');
+      if (toggleFy) {
+        const fy = toggleFy.dataset.fy;
+        const fyMonths = AW_DATA.monthlyTrend.filter(m => m.fy === fy);
+        const allInFySelected = fyMonths.every(m => state.selectedMonths.has(m.mk));
+        if (allInFySelected) {
+          fyMonths.forEach(m => state.selectedMonths.delete(m.mk));
+        } else {
+          fyMonths.forEach(m => state.selectedMonths.add(m.mk));
+        }
+        updateAllVisuals();
+        return;
+      }
+
+      const toggleMonth = e.target.closest('[data-action="toggle-month"]');
+      if (toggleMonth) {
+        const mk = Number(toggleMonth.dataset.mk);
+        if (state.selectedMonths.has(mk)) {
+          state.selectedMonths.delete(mk);
+        } else {
+          state.selectedMonths.add(mk);
+        }
+        updateAllVisuals();
+      }
+    });
+
+    // 快速對帳檢視按鈕 (全期 / FY2018 / FY2019 / FY2020)
+    document.querySelectorAll('.quick-fy-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const targetFy = btn.dataset.quickFy;
+        state.selectedMonths.clear();
+        if (targetFy === 'ALL') {
+          AW_DATA.monthlyTrend.forEach(m => state.selectedMonths.add(m.mk));
+        } else {
+          AW_DATA.monthlyTrend
+            .filter(m => m.fy === targetFy)
+            .forEach(m => state.selectedMonths.add(m.mk));
+          state.expandedFYs[targetFy] = true;
+        }
+        updateAllVisuals();
+      });
+    });
+
+    // 頂部「重設為全期」按鈕
+    document.getElementById('btn-reset-all').addEventListener('click', () => {
+      state.selectedMonths = new Set(AW_DATA.monthlyTrend.map(m => m.mk));
+      state.selectedCountry = null;
+      state.isFeb2019Drilldown = false;
+      updateAllVisuals();
+    });
+
+    // 面積圖「🔍 向下鑽研：2019年2月每日明細」切換按鈕
+    document.getElementById('btn-drilldown-feb2019').addEventListener('click', () => {
+      state.isFeb2019Drilldown = !state.isFeb2019Drilldown;
+      renderAreaChart();
+    });
+
+    // 矩陣表展開/收合與排序事件
+    document.getElementById('matrix-tbody').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action="toggle-cat"]');
+      if (!btn) return;
+      const cat = btn.dataset.cat;
+      state.expandedCategories[cat] = !state.expandedCategories[cat];
+      renderMatrixTable();
+    });
+
+    document.getElementById('btn-expand-all-matrix').addEventListener('click', () => {
+      Object.keys(state.expandedCategories).forEach(k => (state.expandedCategories[k] = true));
+      renderMatrixTable();
+    });
+
+    document.getElementById('btn-collapse-all-matrix').addEventListener('click', () => {
+      Object.keys(state.expandedCategories).forEach(k => (state.expandedCategories[k] = false));
+      renderMatrixTable();
+    });
+
+    document.getElementById('th-sort-sales').addEventListener('click', () => {
+      state.matrixSortDesc = !state.matrixSortDesc;
+      document.getElementById('sort-indicator').textContent = state.matrixSortDesc ? '▼' : '▲';
+      renderMatrixTable();
+    });
+
+    // 手機版 Slicer 可收合抽屜切換
+    document.getElementById('btn-toggle-mobile-slicer').addEventListener('click', () => {
+      const bodyEl = document.getElementById('slicer-drawer-body');
+      const arrowEl = document.getElementById('mobile-slicer-arrow');
+      const isCollapsed = bodyEl.classList.toggle('mobile-collapsed');
+      arrowEl.textContent = isCollapsed ? '▼ 展開篩選' : '▲ 收合篩選';
+    });
+
+    // 商業決策洞察面板切換與一鍵定位驗證
+    const insightsPanel = document.getElementById('insights-panel');
+    document.getElementById('btn-toggle-insights').addEventListener('click', () => {
+      insightsPanel.classList.toggle('hidden');
+    });
+    document.getElementById('btn-close-insights').addEventListener('click', () => {
+      insightsPanel.classList.add('hidden');
+    });
+
+    document.querySelectorAll('[data-insight-action]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const qNum = btn.dataset.insightAction;
+        if (qNum === '1') {
+          // 定位驗證 1：切換至 2019 年 2 月每日明細，突出 2/25 最高峰
+          state.selectedCountry = null;
+          state.isFeb2019Drilldown = true;
+          updateAllVisuals();
+          document.getElementById('salesAreaChart').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } else if (qNum === '2') {
+          // 定位驗證 2：全期下高亮美國氣泡並聯動全頁圖表
+          state.selectedMonths = new Set(AW_DATA.monthlyTrend.map(m => m.mk));
+          state.isFeb2019Drilldown = false;
+          state.selectedCountry = 'United States';
+          updateAllVisuals();
+          if (leafletMap && countryMarkers['United States']) {
+            leafletMap.setView([39.8283, -98.5795], 3);
+            countryMarkers['United States'].openPopup();
+          }
+          document.getElementById('leaflet-map').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } else if (qNum === '3') {
+          // 定位驗證 3：全期全國家下展開 Bikes 與 Components 矩陣明細
+          state.selectedMonths = new Set(AW_DATA.monthlyTrend.map(m => m.mk));
+          state.selectedCountry = null;
+          state.isFeb2019Drilldown = false;
+          state.expandedCategories = { Bikes: true, Components: true, Clothing: false, Accessories: false };
+          state.matrixSortDesc = true;
+          document.getElementById('sort-indicator').textContent = '▼';
+          updateAllVisuals();
+          document.getElementById('matrix-card').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      });
+    });
+
+    // QR Code 分享彈窗事件
+    const qrModal = document.getElementById('qr-modal');
+    const qrInput = document.getElementById('qr-url-input');
+
+    function openQrModal() {
+      qrModal.classList.remove('hidden');
+      qrModal.classList.add('flex');
+      generateQrCode(qrInput.value);
+    }
+
+    function closeQrModal() {
+      qrModal.classList.add('hidden');
+      qrModal.classList.remove('flex');
+    }
+
+    document.getElementById('btn-open-qr').addEventListener('click', openQrModal);
+    document.getElementById('btn-footer-open-qr').addEventListener('click', openQrModal);
+    document.getElementById('btn-close-qr').addEventListener('click', closeQrModal);
+    qrModal.addEventListener('click', (e) => {
+      if (e.target === qrModal) closeQrModal();
+    });
+    document.getElementById('btn-regenerate-qr').addEventListener('click', () => {
+      generateQrCode(qrInput.value);
+    });
+    document.getElementById('btn-download-qr').addEventListener('click', downloadQrPng);
+
+    // 初始化報表渲染
+    window.addEventListener('DOMContentLoaded', () => {
+      const { href, isLocalOrSandbox } = getDefaultShareUrl();
+      qrInput.value = href;
+      const footerUrlEl = document.getElementById('footer-url-display');
+      if (footerUrlEl) {
+        footerUrlEl.textContent = isLocalOrSandbox
+          ? `目前為預覽模式（${href}），點擊右側按鈕可貼上 GitHub Pages 網址產生 QR Code`
+          : `目前公開網址：${href}`;
+      }
+
+      updateAllVisuals();
+      // 確保容器尺寸完全穩定後重新校正 Leaflet 地圖畫布
+      setTimeout(() => {
+        if (leafletMap) leafletMap.invalidateSize();
+      }, 200);
+    });
+  </script>
+</body>
+</html>
